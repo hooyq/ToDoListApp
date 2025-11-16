@@ -1,0 +1,34 @@
+# Cargo build artifacts
+target/
+debug/
+release/
+
+# Rust/Cargo package files
+Cargo.lock
+
+# If you're building a library, you may want to keep Cargo.lock
+# Uncomment this next line if it's a binary project:
+# !Cargo.lock
+
+# Backup files
+*.rs.bk
+
+# IDE/Editor configs
+# VSCode
+.vscode/
+*.code-workspace
+
+# JetBrains RustRover or IntelliJ Rust plugin
+.idea/
+
+# MacOS junk
+.DS_Store
+
+# Windows junk
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+/tmp/
