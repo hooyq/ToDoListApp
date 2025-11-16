@@ -1,6 +1,7 @@
 // src/repository.rs
 
-use crate::model::TodoItem;
+use chrono::{DateTime, Local, Utc};
+use crate::model::{Tag, TodoItem};
 
 pub trait TodoRepository {
     fn add(&mut self, item: TodoItem);
@@ -9,6 +10,7 @@ pub trait TodoRepository {
 
     fn remove(&mut self, id: u32);
 
+    fn find_by_id(&mut self, id: u32) -> Option<&mut TodoItem>;
 
 }
 
@@ -22,9 +24,7 @@ impl InMemoryTodoRepo {
         Self { items: vec![] }
     }
 
-    pub fn find_by_id(&self, id: u32) -> Option<&TodoItem> {
-        self.items.iter().find(|item| item.id == id)
-    }
+
 }
 
 impl TodoRepository for InMemoryTodoRepo {
@@ -51,15 +51,16 @@ impl TodoRepository for InMemoryTodoRepo {
     }
 
 
-
-
+     fn find_by_id(&mut self, id: u32) -> Option<&mut TodoItem> {
+        self.items.iter_mut().find(|item| item.id == id)
+    }
 }
 
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::TodoItem;
+    use crate::model::{Tag, TodoItem};
 
     #[test]
     fn test_add_and_list() {
@@ -70,6 +71,8 @@ mod tests {
             title: "Test 1".to_string(),
             completed: false,
             description: None,
+            tag : Tag::None,
+            deadline: None,
         });
 
         let items = repo.list();
@@ -86,6 +89,8 @@ mod tests {
             title: "Task".to_string(),
             completed: false,
             description: None,
+            tag:Tag::None,
+            deadline: None,
         });
 
         let result = repo.set_completed(1, true);
@@ -103,6 +108,8 @@ mod tests {
             title: "Task".to_string(),
             completed: false,
             description: None,
+            tag : Tag::None,
+            deadline: None,
         });
 
         repo.remove(1);
