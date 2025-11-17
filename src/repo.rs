@@ -49,6 +49,7 @@ impl TodoRepository for InMemoryTodoRepo {
 
     fn set_completed(&mut self, id: u32, value: bool)-> Option<TodoItem> {
         if let Some(todo) = self.items.iter_mut().find(|t| t.id == id) {
+
             todo.completed = value;
             return Option::from(todo.clone());
         }else {

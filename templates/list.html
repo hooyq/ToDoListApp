@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Todo App</title>
+    <style> body { font-family: Arial; } table { border-collapse: collapse; width: 100%; } th, td { border: 1px solid #ddd; padding: 8px; } th { background: #f2f2f2; } form { margin: 20px 0; } </style>
+</head>
+<body>
+<h1>My Todos</h1>
+
+<!-- 创建表单 -->
+<form action="/create" method="post">
+    <label>Title: <input type="text" name="title" required></label><br><br>
+    <label>Description: <input type="text" name="description"></label><br><br>
+    <label>Tag:
+        <select name="tag" required>
+            <option value="important_emergency">Important and Emergency</option>
+            <option value="important_not_emergency">Important but Not Emergency</option>
+            <option value="not_important_emergency">Not Important but Emergency</option>
+            <option value="not_important_not_emergency">Not Important and Not Emergency</option>
+        </select>
+    </label><br><br>
+    <label>Deadline (YYYY-MM-DD): <input type="date" name="deadline"></label><br><br>
+    <button type="submit">Add Todo</button>
+</form>
+
+<!-- Todo列表 -->
+<table>
+    <tr><th>ID</th><th>Title</th><th>Description</th><th>Tag</th><th>Deadline</th><th>Completed</th><th>Actions</th></tr>
+    {% for item in todos %}
+    <tr>
+        <td>{{ item.id }}</td>
+        <td>{{ item.title }}</td>
+        <td>{{ item.description | default("") }}</td>  <!-- Tera filter: default空 -->
+        <td>{{ item.tag }}</td>  <!-- 显示enum名，如"ImportantEmergency" -->
+        <td>{% if item.deadline %}{{ item.deadline | date("%Y-%m-%d %H:%M") }}{% else %}No{% endif %}</td>  <!-- 格式日期 -->
+        <td>{{ item.completed }}</td>
+        <td>
+            {% if not item.completed %}
+            <a href="/complete/{{ item.id }}">Complete</a> |
+            {% endif %}
+            <a href="/delete/{{ item.id }}">Delete</a>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+
+{% if todos | length == 0 %}
+<p>No todos yet. Add one above!</p>
+{% endif %}
+</body>
+</html>
