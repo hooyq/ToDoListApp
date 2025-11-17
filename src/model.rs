@@ -1,5 +1,8 @@
 use chrono::{DateTime, Local};
-#[derive(Debug, Clone)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(PartialEq)]
 pub struct TodoItem {
     pub id: u32,
     pub title: String,
@@ -22,7 +25,7 @@ impl TodoItem {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Tag {
     important_emergency,
     important_notemergency,
