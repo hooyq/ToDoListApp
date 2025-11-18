@@ -15,7 +15,7 @@ pub trait TodoService {
 
     fn set_deadline(&mut self, id: u32, year: i32, month: u32, day: u32) -> Option<TodoItem>;
 
-    fn set_description(&mut self, id: u32, description: Option<String>) -> Option<TodoItem>;
+    fn set_description(&mut self, id: u32, description: &String) -> Option<TodoItem>;
     fn set_title(&mut self, id: u32, title: String) -> Option<TodoItem>;
 
 }
@@ -76,8 +76,8 @@ impl<R: TodoRepository> TodoService for TodoServiceImpl<R> {
 
     }
 
-    fn set_description(&mut self, id: u32, description: Option<String>) -> Option<TodoItem> {
-        self.repo.set_description(id, description.unwrap())
+    fn set_description(&mut self, id: u32, description: &String) -> Option<TodoItem> {
+        self.repo.set_description(id, String::from(description))
     }
 
     fn set_title(&mut self, id: u32, title: String) -> Option<TodoItem> {

@@ -1,114 +1,309 @@
 #![feature(proc_macro_hygiene, decl_macro)]
 
-use std::io;
-use std::io::Write;
-use std::sync::{Arc, Mutex};
-use crate::json_repo::JsonTodoRepo;
 use crate::model::Tag;
+use std::io;
+use std::io::{BufRead, Write};
+
+use crate::json_repo::JsonTodoRepo;
 use crate::service::{TodoService, TodoServiceImpl};
+use std::path::PathBuf;
 
 
 
-#[macro_use] extern crate rocket;
-#[macro_use] extern crate rocket_dyn_templates;
 
 mod model;
 mod repo;
 mod service;
 mod json_repo;
 
-use rocket::{fairing::AdHoc, get, launch, post, routes, State, form::FromForm};
-use rocket::response::Redirect;
-use rocket_dyn_templates::{Template, context};
-use std::path::{Path, PathBuf};
 
-use std::collections::HashMap;
+
+
+
 use chrono::{Local, NaiveDate, TimeZone};
-use rocket::form::Form;
+
 
 // 表单结构体：匹配HTML
-#[derive(FromForm, Debug)]
-struct CreateForm {
-    title: String,
-    description: Option<String>,
-    tag: String,
-    deadline: Option<String>,  // YYYY-MM-DD
+fn main() {
+    println!("=== Rust ToDo CLI App ===");
+    let file_path = std::path::PathBuf::from("./todos.json");
+    let repo = JsonTodoRepo::load(file_path);
+    let mut service = TodoServiceImpl::new(repo);
+
+    // 启动时自动显示列表（如果有数据）
+    list_todos(&service);
+
+    loop {
+        println!("\nCommands: list, add, desc <id> <description>, complete <id>, delete <id>, tag <id> <tag>, deadline <id> <date>, quit");
+        print!("Enter command: ");
+        io::stdout().flush().unwrap();
+
+        let stdin = io::stdin();
+        let mut line = String::new();
+        stdin.lock().read_line(&mut line).unwrap();
+        let input = line.trim().to_lowercase();
+
+        if input == "quit" || input == "exit" {
+            println!("Goodbye!");
+            break;
+        }
+
+        let mut printed = false;  // 标志：是否成功处理（用于自动打印列表）
+
+        match input.as_str() {
+            "list" => {
+                list_todos(&service);
+                printed = true;
+            }
+            cmd if cmd.starts_with("add") => {
+                if add_todo(&mut service, &input[3..].trim()) {
+                    printed = true;
+                }
+            }
+            cmd if cmd.starts_with("desc") => {
+                if set_description(&mut service, &input[4..].trim()) {
+                    printed = true;
+                }
+            }
+            cmd if cmd.starts_with("complete") => {
+                if complete_todo(&mut service, parse_id(&cmd[9..].trim())) {
+                    printed = true;
+                }
+            }
+            cmd if cmd.starts_with("delete") => {
+                if delete_todo(&mut service, parse_id(&cmd[7..].trim())) {
+                    printed = true;
+                }
+            }
+            cmd if cmd.starts_with("tag") => {
+                if set_tag(&mut service, &input[4..].trim()) {
+                    printed = true;
+                }
+            }
+            cmd if cmd.starts_with("deadline") => {
+                if set_deadline(&mut service, &input[9..].trim()) {
+                    printed = true;
+                }
+            }
+            _ => println!("Unknown command. Try 'list' or 'add <title>'"),
+        }
+
+        // 成功处理后自动打印更新列表
+        if printed {
+            list_todos(&service);
+        }
+    }
 }
 
-// App状态：Service共享
-#[derive(Clone)]
-struct AppState {
-    service: Arc<Mutex<Box<dyn TodoService + Send + Sync>>>,  // Box<dyn> 泛型到trait object（并发）
-}
-
-#[launch]
-fn rocket() -> _ {
-    // 初始化Repo和Service
-    let json_path = PathBuf::from("./todos.json");  // 项目根
-    let repo = JsonTodoRepo::load(json_path);
-    let service: Box<dyn TodoService + Send + Sync> = Box::new(TodoServiceImpl::new(repo));
-    let state = AppState {
-        service: Arc::new(Mutex::new(service)),
-    };
-
-    rocket::build()
-        .attach(Template::fairing())
-        .manage(state)
-        .mount("/", routes![list, create, complete, delete])
-}
-
-#[get("/")]
-fn list(state: &State<AppState>) -> Template {
-    let service = state.service.lock().unwrap();
+// list_todos：保持之前的块区域表格（从上个响应复制）
+fn list_todos(service: &impl TodoService) {
     let todos = service.list();
-    let mut ctx: HashMap<String, String> = HashMap::new();  // Tera context
-    ctx.insert("todos".to_string(), serde_json::to_string(&todos).unwrap());  // 等下，Tera直接用Vec<TodoItem>？ 需custom
-    // 标准：Tera支持struct，但为简单，用context!
-    Template::render("list", context! { todos: todos })
+    if todos.is_empty() {
+        println!("\n📝 No todos yet. Add one with 'add <title>'!");
+        return;
+    }
+
+    // 表格配置：固定列宽
+    let col_widths = [
+        4,   // ID
+        4,   // Status
+        30,  // Title
+        25,  // Desc
+        25,  // Tag
+        12,  // Deadline
+        10,  // Completed
+    ];
+    let total_width = col_widths.iter().sum::<usize>() + col_widths.len() * 3 - 3;
+
+    // 顶部边框
+    println!("\n┌{0:─<width$}┐", "", width=total_width);
+    // 标题行
+    let header = format!(
+        "│ {:<id$} │ {:<status$} │ {:<title$} │ {:<desc$} │ {:<tag$} │ {:<dl$} │ {:<comp$} │",
+        "ID", "[STATUS]", "TITLE", "DESCRIPTION", "TAG", "DEADLINE", "COMPLETED",
+        id=col_widths[0], status=col_widths[1], title=col_widths[2], desc=col_widths[3],
+        tag=col_widths[4], dl=col_widths[5], comp=col_widths[6]
+    );
+    println!("{header}");
+    // 分隔线
+    println!("├{0:─<width$}┤", "", width=total_width);
+
+    // 数据行
+    for item in todos {
+        let status = if item.completed { "[X]" } else { "[ ]" };
+        let description = item.description.as_ref().map_or("None", |d| &d[..std::cmp::min(d.len(), col_widths[3])]);
+        let title = item.title[..std::cmp::min(item.title.len(), col_widths[2])].to_string();
+        let tag_str = format!("{:?}", item.tag);
+        let deadline = item.deadline.map_or_else(
+            || "-".to_string(),
+            |d| d.format("%Y-%m-%d").to_string()
+        );
+        let completed_str = if item.completed { "Yes" } else { "No" };
+
+        let row = format!(
+            "│ {:<id$} │ {:<status$} │ {:<title$} │ {:<desc$} │ {:<tag$} │ {:<dl$} │ {:<comp$} │",
+            item.id.to_string(),  // 转为 str
+            status,
+            title,
+            description,
+            &tag_str[..std::cmp::min(tag_str.len(), col_widths[4])],
+            deadline,
+            completed_str,
+            id=col_widths[0], status=col_widths[1], title=col_widths[2], desc=col_widths[3],
+            tag=col_widths[4], dl=col_widths[5], comp=col_widths[6]
+        );
+        println!("{row}");
+    }
+
+
 }
 
-#[post("/create")]
-fn create(form: Form<CreateForm>, state: &State<AppState>) -> Redirect {
-    let mut service = state.service.lock().unwrap();
+// 更新其他函数：返回 bool（成功与否，用于自动打印）
+fn add_todo(service: &mut impl TodoService, rest: &str) -> bool {
+    if rest.is_empty() {
+        println!("Usage: add <title> (e.g., add Buy milk)");
+        return false;
+    }
+    let tag = Tag::None;
+    if service.create(rest, None, tag, None).is_some() {
+        println!("Added Todo with ID: {}", service.list().last().unwrap().id);  // 显示新 ID
+        true
+    } else {
+        println!("Failed to add.");
+        false
+    }
+}
 
-    // 解析 tag：匹配 HTML select value（不变）
-    let tag = match form.tag.as_str() {
-        "important_emergency" => Tag::important_emergency,
-        "important_not_emergency" => Tag::important_notemergency,
-        "not_important_emergency" => Tag::notimportant_emergency,
-        "not_important_not_emergency" => Tag::notimportant_notemergency,
-        _ => Tag::None,
+fn complete_todo(service: &mut impl TodoService, id: Option<u32>) -> bool {
+    if let Some(id) = id {
+        let item = service.set_completed(id, true);
+        if let Some(item) = item {
+            println!("Marked ID {} as completed.", id);
+            true
+        } else {
+            println!("Todo ID {} not found.", id);
+            false
+        }
+    } else {
+        println!("Usage: complete <id> (e.g., complete 1)");
+        false
+    }
+}
+
+fn delete_todo(service: &mut impl TodoService, id: Option<u32>) -> bool {
+    if let Some(id) = id {
+        let item = service.delete(id);
+        if let Some(item) = item {
+            println!("Deleted ID {}.", id);
+            true
+        } else {
+            println!("Todo ID {} not found.", id);
+            false
+        }
+    } else {
+        println!("Usage: delete <id> (e.g., delete 1)");
+        false
+    }
+}
+
+fn set_tag(service: &mut impl TodoService, rest: &str) -> bool {
+    let parts: Vec<&str> = rest.split_whitespace().collect();
+    if parts.len() < 2{
+        println!("Usage: tag <id> <tag> (tags: ie, in, ne, nn)");
+        println!("ie=ImportantEmergency, in=ImportantNotEmergency, ne=NotImportantEmergency, nn=NotImportantNotEmergency");
+        return false;
+    }
+    let id = parts[0].parse::<u32>().ok();
+    let tag_str = parts[1];
+    let tag = match tag_str {
+        "ie" => Tag::important_emergency,
+        "in" => Tag::important_notemergency,
+        "ne" => Tag::notimportant_emergency,
+        "nn"  => Tag::notimportant_notemergency,
+        _ => Tag::None
+
     };
-
-    // 修复：解析 deadline 从 "YYYY-MM-DD" 到 Option<DateTime<Local>>
-    let deadline = form.deadline.as_ref().and_then(|s| {
-        // 步骤1: 解析 NaiveDate
-        let date = NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()?;
-
-        // 步骤2: 添加时间 00:00:00 -> NaiveDateTime（午夜）
-        let naive_dt = date.and_hms_opt(0, 0, 0)?;
-
-        // 步骤3: 转为 Local DateTime（用系统时区）
-        // 无需 &Local 参数！Local 是 TimeZone impl
-        Local::from_local_datetime(&naive_dt).single()  // OffsetResult -> Option<DateTime<Local>>
-    });
-
-    // 创建 Todo（不变）
-    service.create(&form.title, form.description.clone(), tag, deadline);
-
-    Redirect::to(uri!(list))
+    if let Some(id) = id {
+        let item = service.set_tag(id, tag);
+        if let Some(item) = item {
+            println!("Set tag for ID {} to {:?}.", id, item.tag);
+            true
+        } else {
+            println!("ID {} not found.", id);
+            false
+        }
+    } else {
+        println!("Invalid ID.");
+        false
+    }
 }
 
-#[get("/complete/<id>")]
-fn complete(id: u32, state: &State<AppState>) -> Redirect {
-    let mut service = state.service.lock().unwrap();
-    service.set_completed(id, true);
-    Redirect::to(uri!(list))
+fn set_deadline(service: &mut impl TodoService, rest: &str) -> bool {
+    let parts: Vec<&str> = rest.split_whitespace().collect();
+    if parts.len() < 4 {
+        println!("Usage: deadline <id> <year> <month> <day> (e.g., deadline 1 2025 11 18)");
+        return false;
+    }
+    let id_str = parts[0];
+    let id = id_str.parse::<u32>().ok();
+    let year_str = parts[1];
+    let month_str = parts[2];
+    let day_str = parts[3];
+    if let (Some(id), Ok(year), Ok(month), Ok(day)) = (
+        id,
+        year_str.parse::<i32>(),
+        month_str.parse::<u32>(),
+        day_str.parse::<u32>()
+    ) {
+        // 调用新签名
+        let item = service.set_deadline(id, year, month, day);
+        if let Some(item) = item {
+            println!("Set deadline for ID {} to {}-{}-{:02}.", id, year, month, day);
+            true
+        } else {
+            println!("ID {} not found or invalid date (e.g., month 1-12, day 1-31).", id);
+            false
+        }
+    } else {
+        println!("Invalid input: ID/year/month/day must be integers (e.g., 1 2025 11 18).");
+        false
+    }
 }
 
-#[get("/delete/<id>")]
-fn delete(id: u32, state: &State<AppState>) -> Redirect {
-    let mut service = state.service.lock().unwrap();
-    let _ = service.delete(id);
-    Redirect::to(uri!(list))
+fn set_description(service: &mut impl TodoService, rest: &str) -> bool {
+    let parts: Vec<&str> = rest.split_whitespace().collect();  // e.g., ["1", "Buy", "some", "milk"]
+    if parts.is_empty() {
+        println!("Usage: describe <id> <description> (e.g., describe 1 Buy some milk tomorrow)");
+        println!("Note: Description can have spaces; to clear, edit ./todos.json manually.");
+        return false;
+    }
+    // 解析 id：取第一个 part
+    let id = parts[0].parse::<u32>().ok();  // 直接 parts[0]，因为 len() >=1
+    if let Some(id) = id {
+        // 解析 desc：剩余 parts join(" ")（支持多词）
+        let desc = if parts.len() > 1 {
+            parts[1..].join(" ")  // e.g., "Buy some milk"
+        } else {
+            String::new()  // 空描述
+        };
+        if !desc.is_empty() {
+            let item = service.set_description(id, &desc);
+            if let Some(item) = item {  // &desc: &str
+                println!("Set description for ID {} to '{}'.", id, desc);
+                true
+            } else {
+                println!("ID {} not found.", id);
+                false
+            }
+        } else {
+            println!("Description cannot be empty (provide text after ID).");
+            false
+        }
+    } else {
+        println!("Invalid ID: '{}'. Must be a number.", parts[0]);
+        false
+    }
+}
+fn parse_id(s: &str) -> Option<u32> {
+    s.trim().parse::<u32>().ok()
 }

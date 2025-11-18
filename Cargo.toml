@@ -5,13 +5,9 @@ edition = "2024"
 
 [dependencies]
 chrono = { version = "0.4.0", features = ["serde"] }
-rocket = { version = "0.5.1" }  # RC 版本 + 明确 features
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 
-# 模板支持：匹配 RC 版本
-rocket_dyn_templates = { version = "0.1.0-rc.3", default-features = false, features = ["tera"] }
-tera = { version = "1.19", default-features = false, features = ["chrono"] }  # 最新稳定，chrono 支持日期
 
 [dev-dependencies]
 tempfile = "3.0"
