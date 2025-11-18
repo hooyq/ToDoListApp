@@ -27,7 +27,11 @@ pub struct TodoServiceImpl<R: TodoRepository> {
 
 impl<R: TodoRepository> TodoServiceImpl<R> {
     pub fn new(repo: R) -> Self {
-        Self { repo, next_id: 1 }
+        // 从 repo 计算初始 next_id（持久化通过 todos）
+        let todos = repo.list();
+        let max_id = todos.iter().map(|t| t.id).max().unwrap_or(0);
+        let next_id = max_id + 1;
+        Self { repo, next_id }  // e.g., 有 ID 3 → next_id=4；空 → 1
     }
 }
 

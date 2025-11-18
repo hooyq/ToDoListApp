@@ -26,7 +26,7 @@ use chrono::{Local, NaiveDate, TimeZone};
 // 表单结构体：匹配HTML
 fn main() {
     println!("=== Rust ToDo CLI App ===");
-    let file_path = std::path::PathBuf::from("./todos.json");
+    let file_path = std::path::PathBuf::from("./src/data/todos.json");
     let repo = JsonTodoRepo::load(file_path);
     let mut service = TodoServiceImpl::new(repo);
 
