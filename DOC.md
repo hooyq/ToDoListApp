@@ -116,9 +116,9 @@ ____
 ____
 #### 排序逻辑
 按照截止日期(None优先级最低)进行排序，但是为了避免重复写操作和更美观展示，排序操作只影响当前程序，重新启动后会按照id排序。
+___
 
-
-### 拓展功能演示
+### iv. 拓展功能演示
 这里以新增通知功能为例，展示本项目的高可扩展性
 
 首先定义一个新的trait ***notifier*** 
@@ -138,7 +138,7 @@ if let Some(item) = &item{
 }
 ```
 
-这样我们在调用第三方库的接口时就会十分方便
+这样我们在调用第三方库的接口时就会十分方便, 只需要去实现一个notifier,并且也可以有多种(email/手机通知等方式)
 ```rust
 impl Notifier for DesktopNotifier {
     fn send_deadline_alert(&self, item: &TodoItem) {
