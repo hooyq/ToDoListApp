@@ -115,6 +115,18 @@ impl TodoRepository for JsonTodoRepo {
         self.save();
         return updated_item;
     }
+
+    fn sort(&mut self) {
+        self.items.sort_by(|a, b| {
+            // 自定义 cmp：None > Some；如果两者都 None/Some，则比较值
+            match (a.deadline.is_none(), b.deadline.is_none()) {
+                (true, false) => std::cmp::Ordering::Greater,   // a None, b Some → a 后
+                (false, true) => std::cmp::Ordering::Less,      // a Some, b None → a 前
+                (true, true) => std::cmp::Ordering::Equal,      // 两者 None → 相等
+                (false, false) => a.deadline.cmp(&b.deadline),  // 两者 Some → 正常 cmp
+            }
+        });
+    }
 }
 
 

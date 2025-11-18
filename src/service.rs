@@ -18,6 +18,8 @@ pub trait TodoService {
     fn set_description(&mut self, id: u32, description: &String) -> Option<TodoItem>;
     fn set_title(&mut self, id: u32, title: String) -> Option<TodoItem>;
 
+    fn sort(&mut self);
+
 }
 
 pub struct TodoServiceImpl<R: TodoRepository> {
@@ -88,6 +90,9 @@ impl<R: TodoRepository> TodoService for TodoServiceImpl<R> {
     self.repo.set_title(id, title)
     }
 
+    fn sort(&mut self) {
+        self.repo.sort();
+    }
 }
 
 

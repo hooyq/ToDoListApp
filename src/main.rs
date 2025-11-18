@@ -34,7 +34,7 @@ fn main() {
     list_todos(&service);
 
     loop {
-        println!("\nCommands: list, add, desc <id> <description>, complete <id>, delete <id>, tag <id> <tag>, deadline <id> <date>, quit");
+        println!("\nCommands: sort, add, desc <id> <description>, complete <id>, delete <id>, tag <id> <tag>, deadline <id> <date>, quit");
         print!("Enter command: ");
         io::stdout().flush().unwrap();
 
@@ -85,7 +85,13 @@ fn main() {
                     printed = true;
                 }
             }
-            _ => println!("Unknown command. Try 'list' or 'add <title>'"),
+
+            cmd if cmd.starts_with("sort") => {
+                service.sort();
+                printed = true;
+
+            }
+            _ => println!("Unknown command. Try 'add <title>'"),
         }
 
         // 成功处理后自动打印更新列表
