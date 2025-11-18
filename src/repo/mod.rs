@@ -22,10 +22,12 @@ pub trait TodoRepository {
     fn set_tag(&mut self, id: u32, tag : Tag)-> Option<TodoItem>;
     
     fn set_title(&mut self, id: u32, title : String)-> Option<TodoItem>;
-    
+
     fn sort(&mut self);
 
 }
+
+pub mod json_repo;
 
 // ---- 默认实现：内存存储 ----
 pub struct InMemoryTodoRepo {
