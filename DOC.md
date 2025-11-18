@@ -117,6 +117,41 @@ ____
 #### 排序逻辑
 按照截止日期(None优先级最低)进行排序，但是为了避免重复写操作和更美观展示，排序操作只影响当前程序，重新启动后会按照id排序。
 
+
+### 拓展功能演示
+这里以新增通知功能为例，展示本项目的高可扩展性
+
+首先定义一个新的trait ***notifier*** 
+```rust
+pub trait Notifier {
+    fn send_deadline_alert(&self, item: &TodoItem);
+}
+```
+
+然后让我们的service 能够调用这个trait，并且在set_deadline时触发通知
+```rust
+//Service::set_deadline
+let item = self.repo.set_deadline(id, deadline);
+
+if let Some(item) = &item{
+    self.notifier.send_deadline_alert(item);
+}
+```
+
+这样我们在调用第三方库的接口时就会十分方便
+```rust
+impl Notifier for DesktopNotifier {
+    fn send_deadline_alert(&self, item: &TodoItem) {
+        //第三方库调用here
+        //接入想要调用的api
+    }
+}
+```
+
+当然目前对通知功能的实现只是在接口层面，具体实现需要考虑的因素还有很多（比如，更改deadline时 怎么确保取消旧的通知 / 提前多少天通知 等)
+
+但是通过这样的框架 我们在扩展功能时能够确保原有功能的完整性，完成快速开发。
+
 ## 4. AI 使用说明
 我自己目前在工作中还是会大量使用AI的。
 我觉得对我最大的帮助是能够保持我思绪的连续性。我觉得AI就像是个随时在线的私人助手，无论什么问题，都能给你一定的思路当作参考，当然最后还是得自己判断。

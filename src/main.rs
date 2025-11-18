@@ -13,13 +13,10 @@ use std::path::PathBuf;
 mod model;
 mod repo;
 mod service;
-
-
-
-
-
+mod notifier;
 
 use chrono::{Local, NaiveDate, TimeZone};
+use crate::notifier::DesktopNotifier;
 use crate::repo::json_repo::JsonTodoRepo;
 use crate::service::{TodoService, TodoServiceImpl};
 
@@ -28,7 +25,8 @@ fn main() {
     println!("=== Rust ToDo CLI App ===");
     let file_path = std::path::PathBuf::from("./src/data/todos.json");
     let repo = JsonTodoRepo::load(file_path);
-    let mut service = TodoServiceImpl::new(repo);
+    let notifier = DesktopNotifier;
+    let mut service = TodoServiceImpl::new(repo,notifier);
 
     // 启动时自动显示列表（如果有数据）
     list_todos(&service);

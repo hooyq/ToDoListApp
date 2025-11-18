@@ -1,7 +1,9 @@
 // src/service.rs
 
+use std::ops::Not;
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
 use crate::model::{Tag, TodoItem};
+use crate::notifier::Notifier;
 use crate::repo::TodoRepository;
 
 pub trait TodoService {
@@ -22,22 +24,23 @@ pub trait TodoService {
 
 }
 
-pub struct TodoServiceImpl<R: TodoRepository> {
+pub struct TodoServiceImpl<R: TodoRepository, N:Notifier> {
     repo: R,
+    notifier :N,
     next_id: u32,
 }
 
-impl<R: TodoRepository> TodoServiceImpl<R> {
-    pub fn new(repo: R) -> Self {
+impl<R: TodoRepository, N:Notifier> TodoServiceImpl<R, N> {
+    pub fn new(repo: R, notifier : N) -> Self {
         // 从 repo 计算初始 next_id（持久化通过 todos）
         let todos = repo.list();
         let max_id = todos.iter().map(|t| t.id).max().unwrap_or(0);
         let next_id = max_id + 1;
-        Self { repo, next_id }  // e.g., 有 ID 3 → next_id=4；空 → 1
+        Self {repo:repo, notifier:notifier, next_id: next_id}
     }
 }
 
-impl<R: TodoRepository> TodoService for TodoServiceImpl<R> {
+impl<R: TodoRepository, N:Notifier> TodoService for TodoServiceImpl<R, N> {
     fn create(&mut self, title: &str, description: Option<String>, tag: Tag, deadline : Option<DateTime<Local>>) -> Option<TodoItem> {
         let item = TodoItem {
             id: self.next_id,
@@ -76,7 +79,15 @@ impl<R: TodoRepository> TodoService for TodoServiceImpl<R> {
             .from_local_datetime(&date.and_hms_opt(0, 0, 0)?)
             .single()?;
 
-        self.repo.set_deadline(id, deadline)
+
+        let item = self.repo.set_deadline(id, deadline);
+
+        if let Some(item) = &item{
+            self.notifier.send_deadline_alert(item);
+        }
+        return item;
+
+
 
 
 
