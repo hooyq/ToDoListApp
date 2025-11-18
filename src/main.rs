@@ -66,22 +66,22 @@ fn main() {
                 }
             }
             cmd if cmd.starts_with("complete") => {
-                if complete_todo(&mut service, parse_id(&cmd[9..].trim())) {
+                if complete_todo(&mut service, parse_id(&cmd[8..].trim())) {
                     printed = true;
                 }
             }
             cmd if cmd.starts_with("delete") => {
-                if delete_todo(&mut service, parse_id(&cmd[7..].trim())) {
+                if delete_todo(&mut service, parse_id(&cmd[6..].trim())) {
                     printed = true;
                 }
             }
             cmd if cmd.starts_with("tag") => {
-                if set_tag(&mut service, &input[4..].trim()) {
+                if set_tag(&mut service, &input[3..].trim()) {
                     printed = true;
                 }
             }
             cmd if cmd.starts_with("deadline") => {
-                if set_deadline(&mut service, &input[9..].trim()) {
+                if set_deadline(&mut service, &input[8..].trim()) {
                     printed = true;
                 }
             }
@@ -274,7 +274,7 @@ fn set_description(service: &mut impl TodoService, rest: &str) -> bool {
     let parts: Vec<&str> = rest.split_whitespace().collect();  // e.g., ["1", "Buy", "some", "milk"]
     if parts.is_empty() {
         println!("Usage: describe <id> <description> (e.g., describe 1 Buy some milk tomorrow)");
-        println!("Note: Description can have spaces; to clear, edit ./todos.json manually.");
+        println!("Note: Description can have spaces;");
         return false;
     }
     // 解析 id：取第一个 part
