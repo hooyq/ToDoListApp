@@ -65,12 +65,12 @@ pub trait TodoService {
 }
 ```
 - main.rs : 程序入口
-
+```
 **注: Rust中的 ***trait*** 和java中的 ***interface*** 是一样的。定义好了trait可以有不同的实现。
 
 不一样的是rust中没有class， 而是都用struct去实现，也没有继承，相当于把整个结构拉平，避免了java中复杂的继承关系。
 
-
+```
 ### 设计思路
 本次设计采用的是传统的三层分类 （UI/Service/Repo), 并且每个层级间通过接口交互。 通过这样的模式只要定义好了接口，后续实现可以多种多样。
 
